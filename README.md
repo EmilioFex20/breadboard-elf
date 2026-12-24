@@ -12,24 +12,30 @@ Take a photo of your breadboard. An OpenClaw agent works out the wiring, explain
 | `bench.py gate` (outside the sandbox) | Runs its own copy of the check, asks a person to type what the real board shows, then draws the approved plan with a code |
 | OpenShell | Lets the agent's commands read Espressif's board docs and reach nothing else. The model itself is called from outside the sandbox |
 
-## Setup
+## Try it without hardware
 
-Needs OpenClaw with the `@openclaw/openshell-sandbox` plugin and a running OpenShell gateway. Built with OpenClaw 2026.12.18 and OpenShell 0.1.12 on Ubuntu 24.04 (WSL 2, Docker Desktop).
+You don't need the parts, OpenClaw or OpenShell for this. It takes Python 3 and Git, on Linux, macOS or WSL.
 
 ```bash
-docker build -t breadboard-elf:local .
-sudo apt install -y python3-opencv
+git clone https://github.com/EmilioFex20/breadboard-elf
+cd breadboard-elf
+python3 -m venv .venv && . .venv/bin/activate
+pip install opencv-python-headless numpy
 
-cp -r bench skills ~/.openclaw/workspace/
-mkdir -p ~/.config/openshell && cp policy/breadboard-policy.yaml ~/.config/openshell/
-openshell policy lint ~/.config/openshell/breadboard-policy.yaml
-
-openclaw config set plugins.entries.openshell.config.from breadboard-elf:local
-openclaw config set plugins.entries.openshell.config.policy "$HOME/.config/openshell/breadboard-policy.yaml"
-openclaw gateway stop && openclaw sandbox recreate --all && openclaw gateway start
+python bench/test_bench.py                                                      # 21 tests
+python bench/bench.py map --photo bench/photos/parts.jpg --out out              # writes out/map.png
+python bench/bench.py check --plan docs/plan.json                               # PLAN PASSES
+python bench/bench.py check --plan docs/plan-unsafe.json                        # PLAN REJECTED
+python bench/bench.py draw --photo bench/photos/parts.jpg --plan docs/plan.json --out out   # writes out/plan.png
 ```
 
-If OpenShell is not connected to OpenClaw yet, do this first:
+`docs/plan-unsafe.json` wires Echo straight to the ESP32 on purpose. To plan your own circuit with the agent, follow the setup below.
+
+## Setup
+
+First install Docker, [OpenClaw](https://docs.openclaw.ai/install) and [OpenShell](https://docs.nvidia.com/openshell/latest/about/installation). Built with OpenClaw 2026.12.18 and OpenShell 0.1.12 on Ubuntu 24.04 (WSL 2, Docker Desktop).
+
+**1. Connect OpenShell to OpenClaw** (skip this if you already did):
 
 ```bash
 openclaw plugins install @openclaw/openshell-sandbox
@@ -46,7 +52,22 @@ openclaw config set tools.exec.ask off
 
 `tools.exec.security full` with `ask off` lets the agent run any command without asking. Use it only while sandbox mode is `all`.
 
-Two things we ran into:
+**2. Install Breadboard Elf**, from this repo's folder:
+
+```bash
+docker build -t breadboard-elf:local .
+sudo apt install -y python3-opencv
+
+cp -r bench skills ~/.openclaw/workspace/
+mkdir -p ~/.config/openshell && cp policy/breadboard-policy.yaml ~/.config/openshell/
+openshell policy lint ~/.config/openshell/breadboard-policy.yaml
+
+openclaw config set plugins.entries.openshell.config.from breadboard-elf:local
+openclaw config set plugins.entries.openshell.config.policy "$HOME/.config/openshell/breadboard-policy.yaml"
+openclaw gateway stop && openclaw sandbox recreate --all && openclaw gateway start
+```
+
+If something fails:
 
 - The OpenShell installer may pick a release without a Debian package. Set `OPENSHELL_VERSION=v0.1.12` for `install.sh`.
 - On WSL 2 with Docker Desktop, sandboxes time out until `~/.config/openshell/gateway.toml` contains:
@@ -79,6 +100,10 @@ python3 bench.py gate --photo $W/photos/parts.jpg --plan $W/plan.json --out ~/br
 ```
 
 The gate asks for rows and printed labels and stops on any mismatch. Only the picture in `~/breadboard-elf-approved` counts: the agent can write any file in its own workspace, including a fake approval. When you check wires, the plan code must match the approved one.
+
+4. Build it from `approved.png` with the board unplugged. Wire colors don't matter, the holes do.
+5. Put photos of the build in the same `photos` folder and ask: "The board is unplugged. Check the finished build against plan.json, including the resistor color bands." Fix what it finds, and check by eye what it says it cannot see.
+6. Upload `sketch/sketch.ino`, open the serial monitor at 115200, and move your hand in front of the sensor. If your plan uses other pins, change them in the first lines.
 
 For a photo the map cannot read, pass the pixels of holes A1, J1, A63 and J63 with `--corners`.
 
