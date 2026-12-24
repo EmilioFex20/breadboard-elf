@@ -45,11 +45,14 @@ def find_holes(gray):
 
 
 def board_corners(img):
-    """Outline of the light board on a darker table, ignoring parts that stick out."""
+    """Outline of the cream-colored board on a grayer table, ignoring parts that stick out."""
+    # k: side of the square kernel. Wider than a hole (up to about 22 px at this scale), odd so it has a center.
     k = max(img.shape) // 90 | 1
-    L = cv2.morphologyEx(cv2.cvtColor(img, cv2.COLOR_BGR2LAB)[..., 0], cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))
-    t, _ = cv2.threshold(L, 0, 255, cv2.THRESH_OTSU)
-    mask = cv2.morphologyEx((L > max(t, 110)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8))
+    # b channel of LAB (blue to yellow), not brightness: flash glare on the table is as bright as the board, but gray.
+    b = cv2.medianBlur(cv2.cvtColor(img, cv2.COLOR_BGR2LAB)[..., 2], 9)
+    b = cv2.morphologyEx(b, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))  # fills the holes, so the board is one blob
+    t, _ = cv2.threshold(b, 0, 255, cv2.THRESH_OTSU)
+    mask = cv2.morphologyEx((b > t).astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8))  # drops thin wires
     n, lb, st, _ = cv2.connectedComponentsWithStats(mask)
     if n < 2:
         return None
@@ -75,12 +78,14 @@ def board_corners(img):
 RAIL_X = (-3.880000114440918, -2.859999895095825)
 RAIL = np.float32([(x, r) for r in range(3, 62) if (r - 3) % 6 != 5 for x in RAIL_X])
 RAIL_GAP = np.float32([(x, r) for r in [2, 62, *range(8, 62, 6)] for x in RAIL_X])
+# No holes left of A, in the center channel, or right of J. Tells the columns apart.
+COL_GAP = np.float32([(x, r) for r in range(1, ROWS + 1) for x in (-1, 5, 6, 12)])
 
 
 def score(H, holes, pitch):
-    """Matched holes, minus holes found where the rail has a gap. Catches a map shifted by one row or column."""
+    """Matched holes, minus holes found where the board has none. Catches a map shifted by one row or column."""
     hit = lambda pts: int((np.linalg.norm(holes[None] - project(H, pts)[:, None], axis=2).min(1) < pitch * 0.25).sum())
-    return hit(GRID) + hit(RAIL) - 4 * hit(RAIL_GAP)
+    return hit(GRID) + hit(RAIL) - 4 * hit(RAIL_GAP) - 2 * hit(COL_GAP)
 
 
 def refine(H, holes, rounds=12):
@@ -102,17 +107,21 @@ def refine(H, holes, rounds=12):
     return H, int(best.sum()), float(np.median(err)), float(pitch)
 
 
-def fit_board(img):
+def fit_board(img, corners=None):
+    """corners: pixel positions of holes A1, J1, A63 and J63, for photos too angled to find the outline."""
     scale = 2212 / max(img.shape[:2])
     small = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC)
-    corners = board_corners(small)
     if corners is None:
+        outline = board_corners(small)
+        base = None if outline is None else cv2.getPerspectiveTransform(OUTLINE, outline)
+    else:
+        base = cv2.getPerspectiveTransform(np.float32([(0, 1), (11, 1), (0, ROWS), (11, ROWS)]), np.float32(corners) * scale)
+    if base is None:
         die("No breadboard found. Take the photo from above, row 1 at the top, on a darker table.")
     holes = find_holes(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY))
-    base = cv2.getPerspectiveTransform(OUTLINE, corners)
     found = {}
-    for dr in (0, -0.5, 0.5, -1, 1, -1.5, 1.5, -2, 2):
-        for dx in (0, -0.5, 0.5, -1, 1):
+    for dr in np.arange(-2.5, 2.6, 0.5):  # the outline is rough on angled photos, so try starts all around it
+        for dx in np.arange(-3, 3.1, 0.5):
             r = refine(base @ np.float32([[1, 0, dx], [0, 1, dr], [0, 0, 1]]), holes)
             if r:
                 # name each solution by where hole A1 and J63 land, so equal maps count once
@@ -122,7 +131,8 @@ def fit_board(img):
                     found[key] = (sc, r)
     ranked = sorted(found.values(), key=lambda v: -v[0])
     if not ranked or ranked[0][1][1] < 250 or ranked[0][1][2] > ranked[0][1][3] * 0.12:
-        die("Could not lock onto the hole grid. Take the photo again: whole board, straight down, even light.")
+        die("Could not lock onto the hole grid. Take the photo again: whole board, straight down, even light."
+            " Or pass the pixel positions of holes A1, J1, A63 and J63 with --corners.")
     best = ranked[0][1]
     a1 = project(best[0], [(0, 1), (11, ROWS)])
     rival = [v for v in ranked[1:] if np.linalg.norm(project(v[1][0], [(0, 1), (11, ROWS)]) - a1, axis=1).max() > best[3] * 0.6]
@@ -548,6 +558,8 @@ def main():
     ap.add_argument("cmd", choices=["map", "check", "draw", "compare", "gate"])
     for a in ("--photo", "--plan", "--before", "--after"):
         ap.add_argument(a, type=Path)
+    ap.add_argument("--corners", type=float, nargs=8, metavar="PX",
+                    help="x y of holes A1, J1, A63, J63 in the photo (the --after photo for compare)")
     ap.add_argument("--step", type=int)
     ap.add_argument("--out", type=Path, default=Path("out"))
     a = ap.parse_args()
@@ -557,10 +569,11 @@ def main():
             die(f"{a.cmd} needs --{n}")
     a.out.mkdir(parents=True, exist_ok=True)
     plan = json.loads(a.plan.read_text()) if a.plan else None
+    corners = np.float32(a.corners).reshape(4, 2) if a.corners else None
 
     if a.cmd == "map":
         img = read_img(a.photo)
-        H, info, seen = fit_board(img)
+        H, info, seen = fit_board(img, corners)
         rows = {}
         for (c, r), s in zip(HOLES, seen):
             if not s:
@@ -592,7 +605,7 @@ def main():
             show(bad, good)
             ask_person(plan, pins)
         img = read_img(a.photo)
-        H, info, _ = fit_board(img)
+        H, info, _ = fit_board(img, corners)
         name = "approved.png" if a.cmd == "gate" else ("plan.png" if a.step is None else f"step-{a.step}.png")
         cv2.imwrite(str(a.out / name), draw(img, H, plan, bodies, pins, a.step, a.cmd == "gate"))
         if a.cmd == "gate":
@@ -607,7 +620,7 @@ def main():
         pair = []
         for f in (a.before, a.after):
             im = read_img(f)
-            t = flat(im, fit_board(im)[0], x - 4, r - 4, x + 4, r + 4, 60)
+            t = flat(im, fit_board(im, corners if f == a.after else None)[0], x - 4, r - 4, x + 4, r + 4, 60)
             cv2.circle(t, (240, 240), 26, (0, 0, 255), 2, cv2.LINE_AA)
             text(t, f"{h} {'before' if f == a.before else 'after'}", (10, 30), 0.9, (0, 0, 255), 2)
             pair.append(t)
