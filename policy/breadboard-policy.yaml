@@ -1,0 +1,25 @@
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only: [/bin, /usr, /lib, /proc, /dev/urandom, /etc, /var/log]
+  read_write: [/sandbox, /tmp, /dev/null]
+
+landlock:
+  compatibility: best_effort
+
+# Everything not listed here is denied.
+network_policies:
+  espressif_docs:
+    name: espressif-docs-read
+    endpoints:
+      - host: docs.espressif.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow:
+              method: GET
+              path: /projects/esp-dev-kits/**
+    binaries:
+      - path: /usr/bin/curl

@@ -1,0 +1,14 @@
+{
+  "name": "ESP32-DevKitC V4 (38 pins)",
+  "source": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html",
+  "check_on_board": "Read the labels printed on your board before power. Clones can change the order.",
+  "from_usb": {
+    "boot_side": ["CLK", "D0", "D1", "IO15", "IO2", "IO0", "IO4", "IO16", "IO17", "IO5", "IO18", "IO19", "GND", "IO21", "RX", "TX", "IO22", "IO23", "GND"],
+    "en_side": ["5V", "CMD", "D3", "D2", "IO13", "GND", "IO12", "IO14", "IO27", "IO26", "IO25", "IO33", "IO32", "IO35", "IO34", "VN", "VP", "EN", "3V3"]
+  },
+  "never_connect": ["CLK", "D0", "D1", "D2", "D3", "CMD", "EN"],
+  "avoid": {"IO0": "boot mode", "IO2": "boot mode", "IO5": "boot timing", "IO12": "flash voltage at boot", "IO15": "boot log", "TX": "USB serial", "RX": "USB serial"},
+  "input_only": ["IO34", "IO35", "VN", "VP"],
+  "input_high_min_v": 2.475,
+  "input_max_v": 3.6
+}

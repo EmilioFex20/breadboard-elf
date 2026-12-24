@@ -1,0 +1,8 @@
+{
+  "name": "HC-SR04 ultrasonic sensor (classic 5 V version)",
+  "source": "https://cse.unl.edu/~jfalkinburg/cse_courses/2019/236/HC-SR04.pdf",
+  "check_on_board": "Read VCC, Trig, Echo and GND on the front of the sensor.",
+  "pins_from_gnd": ["GND", "Echo", "Trig", "VCC"],
+  "supply_v": 5.0,
+  "echo_high_v": 5.0
+}

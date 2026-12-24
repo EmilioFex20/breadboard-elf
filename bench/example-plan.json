@@ -1,0 +1,81 @@
+{
+  "goal": "Read distance from an HC-SR04 with an ESP32",
+  "placement_confirmed_by_user": true,
+  "placement": [
+    {
+      "part": "esp32-devkitc-v4",
+      "usb_row": 15,
+      "usb_toward": "row1",
+      "left_col": "B",
+      "right_col": "I"
+    },
+    {
+      "part": "hc-sr04",
+      "col": "J",
+      "gnd_row": 41,
+      "vcc_row": 44
+    }
+  ],
+  "connections": [
+    {
+      "id": 1,
+      "type": "wire",
+      "from": "A33",
+      "to": "H41",
+      "color": "black",
+      "label": "ESP32 GND to sensor GND",
+      "why": "Both parts need the same 0 V reference. Ground goes first.",
+      "source": "esp32-devkitc-v4"
+    },
+    {
+      "id": 2,
+      "type": "resistor",
+      "ohms": 1000,
+      "from": "G42",
+      "to": "G37",
+      "label": "Echo to divider",
+      "why": "Echo is 5 V and the ESP32 is a 3.3 V part, so it goes through a divider.",
+      "source": "hc-sr04"
+    },
+    {
+      "id": 3,
+      "type": "resistor",
+      "ohms": 2000,
+      "from": "F37",
+      "to": "F41",
+      "label": "Divider to GND",
+      "why": "1k and 2k turn 5 V into 3.33 V.",
+      "source": "hc-sr04"
+    },
+    {
+      "id": 4,
+      "type": "wire",
+      "from": "J29",
+      "to": "H37",
+      "color": "blue",
+      "label": "Divided Echo to IO34",
+      "why": "IO34 is input only, which is all Echo needs.",
+      "source": "esp32-devkitc-v4"
+    },
+    {
+      "id": 5,
+      "type": "wire",
+      "from": "J25",
+      "to": "I43",
+      "color": "yellow",
+      "label": "IO25 to Trig",
+      "why": "IO25 can be an output and is not a boot pin.",
+      "source": "esp32-devkitc-v4"
+    },
+    {
+      "id": 6,
+      "type": "wire",
+      "from": "J15",
+      "to": "I44",
+      "color": "red",
+      "label": "5V to sensor VCC",
+      "why": "The sensor needs 5 V. Power goes last.",
+      "source": "hc-sr04"
+    }
+  ]
+}
