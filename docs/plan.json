@@ -1,0 +1,42 @@
+{
+  "goal": "Read distance from an HC-SR04 with an ESP32",
+  "placement_confirmed_by_user": true,
+  "placement": [
+    {"part": "esp32-devkitc-v4", "usb_row": 15, "usb_toward": "row1", "left_col": "B", "right_col": "I"},
+    {"part": "hc-sr04", "col": "J", "gnd_row": 41, "vcc_row": 44}
+  ],
+  "connections": [
+    {"id": 1, "type": "wire", "from": "J20", "to": "H41", "color": "black",
+     "label": "ESP32 GND to sensor GND",
+     "why": "Both parts need the same 0 V reference, so ground goes first.",
+     "source": "esp32-devkitc-v4"},
+    {"id": 2, "type": "wire", "from": "I41", "to": "I57", "color": "green",
+     "label": "Sensor GND row to divider ground row",
+     "why": "The divider ends five rows below the sensor, so this jumper carries ground down to its last resistor.",
+     "source": "hc-sr04"},
+    {"id": 3, "type": "resistor", "ohms": 10000, "from": "G42", "to": "G47",
+     "label": "Echo to divider (top 10k)",
+     "why": "Echo is 5 V and the ESP32 input tolerates 3.6 V at most, so Echo goes through a divider.",
+     "source": "hc-sr04"},
+    {"id": 4, "type": "resistor", "ohms": 10000, "from": "F47", "to": "F52",
+     "label": "Divider to GND (first 10k)",
+     "why": "The 10k and the 4.7k in series make 14.7k to ground, which turns 5 V into about 2.98 V.",
+     "source": "hc-sr04"},
+    {"id": 5, "type": "resistor", "ohms": 4700, "from": "G52", "to": "G57",
+     "label": "Divider to GND (4.7k)",
+     "why": "This 4.7k finishes the 14.7k leg to the ground row, leaving margin on both the 2.475 V and 3.6 V limits.",
+     "source": "esp32-devkitc-v4"},
+    {"id": 6, "type": "wire", "from": "J24", "to": "H47", "color": "blue",
+     "label": "Divided Echo to IO26",
+     "why": "IO26 is a normal input pin and not a boot pin, so it can read the divided Echo signal.",
+     "source": "esp32-devkitc-v4"},
+    {"id": 7, "type": "wire", "from": "J25", "to": "H43", "color": "yellow",
+     "label": "IO25 to Trig",
+     "why": "IO25 can be an output and is not a boot pin, so it can send the Trig pulse.",
+     "source": "esp32-devkitc-v4"},
+    {"id": 8, "type": "wire", "from": "J15", "to": "H44", "color": "red",
+     "label": "5V to sensor VCC",
+     "why": "The sensor needs 5 V from the ESP32 5V pin, and power goes last.",
+     "source": "hc-sr04"}
+  ]
+}

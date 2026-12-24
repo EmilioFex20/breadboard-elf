@@ -1,5 +1,5 @@
-// HC-SR04 on ESP32. Trig on GPIO25, Echo on GPIO34 through a 1k/2k divider.
-const int TRIG = 25, ECHO = 34;
+// HC-SR04 on ESP32. Trig on GPIO25, Echo on GPIO26 through a 10k / 14.7k divider.
+const int TRIG = 25, ECHO = 26;
 
 void setup() {
   Serial.begin(115200);

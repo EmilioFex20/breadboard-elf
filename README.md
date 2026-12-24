@@ -59,9 +59,17 @@ version = 2
 supervisor_network_mode = "bridge"
 ```
 
+## Tested
+
+- Built with a NodeMCU ESP-32S V1.1 and an HC-SR04. The sensor reads my hand from 32 cm down to 4.6 cm.
+- `docs/plan.json` and `docs/approved.png` are the real plan and the approved drawing, code `a11e492d`.
+- In `docs/build-first-wrong-resistor.jpg` a 4.7k resistor sits where the first 10k belongs. The agent caught it before power, and also raised false alarms on some correct wires. After the map fix, the same photos gave both swapped resistors and no false alarms.
+- `docs/build-final.jpg` has the two lower resistors in the opposite order from the plan. They are in series, so the voltage is the same.
+- The hole map locks onto 10 of my 11 real photos and refuses the other one. One of the 10 had to be rotated first, so row 1 is at the top.
+
 ## Use
 
-1. Put a photo in `~/.openclaw/workspace/bench/photos/`, taken from straight above with row 1 at the top.
+1. Put a photo in `~/.openclaw/workspace/bench/photos/`, taken from straight above without flash, with row 1 at the top and the whole board in view.
 2. Ask the agent: "Use breadboard-elf to plan the wiring for photos/parts.jpg."
 3. Approve the plan from your own terminal, in this repo's `bench` folder:
 
@@ -71,6 +79,8 @@ python3 bench.py gate --photo $W/photos/parts.jpg --plan $W/plan.json --out ~/br
 ```
 
 The gate asks for rows and printed labels and stops on any mismatch. Only the picture in `~/breadboard-elf-approved` counts: the agent can write any file in its own workspace, including a fake approval. When you check wires, the plan code must match the approved one.
+
+For a photo the map cannot read, pass the pixels of holes A1, J1, A63 and J63 with `--corners`.
 
 Tests: `cd bench && python3 test_bench.py`
 
@@ -82,7 +92,9 @@ This is not the first tool in this space. CircuitPlan turns a schematic into a 3
 
 - Only the agent's commands are sandboxed. The OpenClaw gateway and the model call run outside. File rules use Landlock in `best_effort` mode.
 - Supports one 63-row breadboard style, the 38-pin ESP32-DevKitC V4 layout and the classic 5 V HC-SR04.
-- Voltages are nominal. With 5% resistors and a high USB voltage, the divider can reach about 3.6 V. Use 1% resistors or a larger ratio for anything permanent.
+- The map does not detect an upside-down photo. Keep row 1 at the top.
+- The board is found by its cream color. A white breadboard is untested and may not work.
+- Voltages are calculated from nominal values, not measured. With 5% resistors and a high USB voltage, the divider can reach about 3.6 V. Use 1% resistors or a larger ratio for anything permanent.
 - A person must confirm where the parts are. Raised parts look shifted in photos.
 - Boards from other makers can have a different pin order. Compare the printed labels before power.
 - The model provider receives the photos the agent looks at.
